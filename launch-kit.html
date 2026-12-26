@@ -35,6 +35,31 @@
   button.ghost.ok{color:#22a06b;border-color:#22a06b}
   button.ghost.bad{color:#d1242f;border-color:#d1242f}
   .cnt{font-size:12px;color:#8a8f99;margin-bottom:10px}
+  #msg{display:none;padding:9px 12px;border-radius:6px;font-size:13px;margin-bottom:12px;font-weight:600}
+  #msg.ok{background:#e8f7ee;border:1px solid #22a06b;color:#0a5c3a}
+  #msg.err{background:#fff0f0;border:1px solid #d1242f;color:#a40e1c}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button.ghost2{background:#fff;color:#5a6070;border:1px solid #d9dce1;padding:10px 18px;border-radius:6px;font-size:14px;cursor:pointer;font-family:inherit}
+  button.ghost2:hover{border-color:#9aa0aa}
+  .dirty{color:#b45309;font-size:12px;display:none}
+  .modal{display:none;position:fixed;inset:0;background:rgba(10,12,18,.55);z-index:100;align-items:center;justify-content:center;padding:20px}
+  .modal-inner{background:#fff;border-radius:10px;width:100%;max-width:760px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  .modal-hd{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #e6e8ec;font-size:15px}
+  .modal-hd button{padding:6px 14px;font-size:13px}
+  #modal-ta{flex:1;min-height:300px;border:none;outline:none;resize:none;padding:14px 16px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px;line-height:1.65;background:#fafbfc;color:#2a2f38}
+  .modal-ft{display:flex;gap:10px;align-items:center;padding:12px 16px;border-top:1px solid #e6e8ec;flex-wrap:wrap}
+  .modal-ft button{padding:9px 16px;font-size:13px}
+  #modal-msg{font-size:12px;color:#22a06b}
+  #modal-msg.bad{color:#d1242f}
+  @media (max-width:640px){
+    body{padding:12px}
+    .row{flex-direction:column;gap:0}
+    .row>div:not(:last-child){margin-bottom:10px}
+    h1{font-size:19px}
+    .ch{padding:12px}
+    button.go{width:100%}
+    .btnrow{gap:8px}
+  }
 </style>
 </head>
 <body>
@@ -44,6 +69,8 @@
 <div class="warn">
 ⚠️ 渠道状态标注为「待核实」的，规则可能已变。发之前务必点开原站看一眼投稿要求——这正是这个工具最需要人肉补的部分。
 </div>
+
+<div id="msg"></div>
 
 <div class="card">
   <div class="row">
@@ -65,7 +92,12 @@
       <textarea id="why" placeholder="例：我自己发产品的时候，35 个渠道填到第 5 个就放弃了"></textarea>
     </div>
   </div>
-  <button class="go" onclick="gen()">生成全部文案</button>
+  <div class="btnrow">
+    <button class="go" onclick="gen()">生成全部文案</button>
+    <button class="ghost2" onclick="clearAll()">清空</button>
+    <button class="ghost2" onclick="exportAll()">导出全部 .txt</button>
+    <span class="dirty" id="dirty">输入有改动，记得重新生成</span>
+  </div>
 </div>
 
 <div id="out" style="display:none">
@@ -115,19 +147,119 @@ const CH = [
 
 let CUR="all", DATA=null;
 
+function showMsg(text,isErr){
+  const m=document.getElementById('msg');
+  m.textContent=text;
+  m.className=isErr?'err':'ok';
+  m.style.display='block';
+  clearTimeout(window.__msgT);
+  window.__msgT=setTimeout(function(){m.style.display='none';},4000);
+}
+
+function markDirty(){
+  if(!DATA) return;
+  document.getElementById('dirty').style.display='inline';
+}
+
 function gen(){
   const name=v('name'), oneline=v('oneline'), problem=v('problem'), url=v('url'),
         free=v('free'), aud=v('audience'), why=v('why');
-  if(!name){alert('先填产品名');return;}
-  DATA={name,oneline,problem,url,free,aud,why};
-  const hasFree = free==='有免费版'||free==='有免费试用'||free==='开源免费';
-  const list=CH.map(c=>{
-    const body=build(c,{name,oneline,problem,url,free,aud,why,hasFree});
-    return {...c,body};
-  });
+  const missing=[];
+  if(!name) missing.push('产品名');
+  if(!oneline) missing.push('一句话是什么');
+  if(!problem) missing.push('解决谁的什么问题');
+  if(!aud) missing.push('目标用户');
+  if(missing.length){
+    showMsg('还差这几项：'+missing.join('、'),true);
+    const map={'产品名':'name','一句话是什么':'oneline','解决谁的什么问题':'problem','目标用户':'audience'};
+    const el=document.getElementById(map[missing[0]]);
+    if(el){
+      el.focus();
+      el.style.borderColor='#d1242f';
+      setTimeout(function(){el.style.borderColor='';},2000);
+    }
+    return;
+  }
+  // 先清空旧结果，避免上一轮的筛选状态与内容残留
+  DATA={name:name,oneline:oneline,problem:problem,url:url,free:free,aud:aud,why:why};
+  CUR='all';
+  const allBtns=document.querySelectorAll('.f');
+  for(let i=0;i<allBtns.length;i++){ allBtns[i].classList.toggle('on', i===0); }
+  const hasFree=(free==='有免费版'||free==='有免费试用'||free==='开源免费');
+  const list=CH.map(function(c){ return Object.assign({},c,{body:build(c,{name:name,oneline:oneline,problem:problem,url:url,free:free,aud:aud,why:why,hasFree:hasFree})}); });
   document.getElementById('out').style.display='block';
   render(list);
+  document.getElementById('dirty').style.display='none';
+  showMsg('已生成 '+CH.length+' 条，点每条下面的按钮复制，或一次导出全部',false);
   document.getElementById('out').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function clearAll(){
+  ['name','oneline','problem','url','audience','why'].forEach(function(id){
+    const el=document.getElementById(id);
+    if(el) el.value='';
+  });
+  const f=document.getElementById('free');
+  if(f) f.selectedIndex=0;
+  DATA=null;
+  CUR='all';
+  document.getElementById('out').style.display='none';
+  document.getElementById('list').innerHTML='';
+  document.getElementById('dirty').style.display='none';
+  showMsg('已清空，可以重新填',false);
+  document.getElementById('name').focus();
+}
+
+function exportAll(){
+  if(!DATA){ showMsg('先点一次「生成全部文案」',true); return; }
+  const hasFree=(DATA.free==='有免费版'||DATA.free==='有免费试用'||DATA.free==='开源免费');
+  const parts=CH.map(function(c){
+    const body=build(c,{name:DATA.name,oneline:DATA.oneline,problem:DATA.problem,url:DATA.url,free:DATA.free,aud:DATA.aud,why:DATA.why,hasFree:hasFree});
+    return '================ '+c.n+'（'+c.u+' · '+c.node+'） ================\n'+(c.v?'':'[规则待核实，发之前请点开原站确认]\n')+body+'\n';
+  });
+  const t=new Date();
+  const pad=function(n){return n<10?'0'+n:''+n;};
+  const stamp=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+' '+pad(t.getHours())+':'+pad(t.getMinutes());
+  const header=DATA.name+' — 发布文案包\n生成时间：'+stamp+'\n共 '+CH.length+' 个渠道\n每条开头标了发在哪个站点，直接照着贴。\n\n';
+  const ta=document.getElementById('modal-ta');
+  ta.value=header+parts.join('\n');
+  document.getElementById('modal-title').textContent='全部文案（'+CH.length+' 条）';
+  const mm=document.getElementById('modal-msg');
+  mm.textContent=''; mm.className='';
+  document.getElementById('modal').style.display='flex';
+  setTimeout(function(){ ta.focus(); ta.scrollTop=0; ta.setSelectionRange(0,0); },60);
+}
+
+function closeModal(){ document.getElementById('modal').style.display='none'; }
+
+function copyAllFromModal(){
+  const ta=document.getElementById('modal-ta');
+  const mm=document.getElementById('modal-msg');
+  ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length);
+  let threw=false, ok=false;
+  try{ ok=document.execCommand('copy'); }catch(e){ threw=true; }
+  if(!threw){ mm.textContent='已复制全部 '+CH.length+' 条，去粘贴吧'; mm.className=''; return; }
+  mm.textContent='浏览器拦了自动复制，请按 Ctrl+A 再 Ctrl+C'; mm.className='bad';
+}
+
+function downloadTxt(){
+  const ta=document.getElementById('modal-ta');
+  const mm=document.getElementById('modal-msg');
+  try{
+    const blob=new Blob(['\ufeff'+ta.value],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=((DATA&&DATA.name)||'launch-kit')+'-发布文案.txt';
+    a.style.display='none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url);},3000);
+    mm.textContent='已开始下载；没看到文件就用上面的「复制全部」'; mm.className='';
+  }catch(e){
+    mm.textContent='浏览器拦住了下载，请用上面的「复制全部」'; mm.className='bad';
+  }
 }
 
 function v(id){return document.getElementById(id).value.trim();}
@@ -135,20 +267,22 @@ function v(id){return document.getElementById(id).value.trim();}
 function build(c,d){
   const {name,oneline,problem,url,free,aud,why,hasFree}=d;
   const tail = url ? `\n链接：${url}` : '';
-  const gift = hasFree ? `\n（${free}，可以直接试）` : `\n（${free}，可先看演示）`;
+  const gift = hasFree
+    ? (free ? `\n（${free}，可以直接试）` : `\n（有免费版，可以直接试）`)
+    : (free ? `\n（${free}，可先看演示）` : '');
 
   switch(c.n){
     case "V2EX": return `[分享创造] ${name} — ${oneline}\n\n${why||problem}\n\n它是干什么的：${problem}\n谁用：${aud}\n${gift}${tail}\n\n有什么想吐槽的、哪里不好用，尽管说，我改。`;
     case "即刻": return `${name}：${oneline}\n\n${problem}\n\n自己做的，${aud}应该用得上。${hasFree?'免费能试，':'想试的私我，'}有问题直接在这条下面说。${url?'\n'+url:''}`;
     case "W2solo": return `【独立开发】${name} — ${oneline}\n\n做过几个东西，这个是最近的一个。\n\n起因：${why||problem}\n\n现在的状态：${oneline}。${hasFree?'有免费版能直接上手。':'目前是付费的，想试的可以找我。'}${tail}\n\n想听听大家的意见，特别是${aud}，哪里做得不对。`;
-    case "Solo 社区": return `${name}\n\n${problem}\n\n${oneline}。${gift}${tail}`;
+    case "Solo 社区": return `${name}\n\n${problem}\n\n${oneline}。${gift}${tail}\n\n自己从零做的，想听听大家的看法，尤其是${aud}，哪里不顺手直接说。`;
     case "少数派": return `# 我怎么把「${problem}」这件事解决掉的\n\n> 先说结论：${oneline}\n\n## 起因\n\n${why||problem}\n\n## 我试过什么\n\n先试了现成的方案，都不太合适——要么太重，要么不是为${aud}做的。\n\n## 现在做成了什么\n\n${name}：${oneline}。核心就一件事，把${problem}这件事做掉。\n\n${hasFree?'免费版可以直接用，':'付费，但可以先看完整演示。'}\n\n## 一点想法\n\n做这个东西最大的收获不是产品本身，是想清楚了一件事：${aud}要的不是功能多，是不用动脑子。\n\n---\n\n${tail||'（产品链接见主页）'}`;
     case "小众软件": return `${name} — ${oneline}\n\n${problem}\n\n${why?'做它的原因：'+why+'\n\n':''}${hasFree?'免费能用。':'付费。'}${tail}\n\n有问题回帖说。`;
     case "掘金": return `做了个 ${name}，${oneline}\n\n## 背景\n\n${problem}\n\n## 实现思路\n\n核心不复杂，主要是把重复的活自动化掉。踩的坑主要在边界情况上——看起来简单的东西，实际处理起来细节很多。\n\n## 结果\n\n${oneline}。${gift}\n\n## 反思\n\n${why||'做的时候一直在想一个问题：这个功能是真的有人需要，还是我自己觉得需要。'}\n\n---\n\n${tail||'（链接见评论区）'}`;
     case "知乎": return `${name}：${oneline}\n\n${why?'做这个的起因很简单——'+why:'起因是自己被这件事折磨了很久。'}\n\n具体来说，${problem}。\n\n${name} 就是把这件事做掉：${oneline}。${hasFree?'有免费版，':'付费，'}${aud}用得上。\n\n${tail}`;
     case "CSDN": return `${name} 使用说明与实现思路\n\n## 一句话\n\n${oneline}\n\n## 解决什么问题\n\n${problem}\n\n## 怎么用\n\n${hasFree?'免费版直接下载即可。':'付费版本，功能完整。'}\n\n## 实现要点\n\n主要难点在渠道适配和文案生成逻辑上，不同平台的字数和调性要求差异很大，硬套模板效果很差。\n\n${tail}`;
-    case "微博": return `${name}：${oneline}\n\n${problem}\n\n自己做的，${hasFree?'免费能试':'付费'}。${tail}`;
-    case "豆瓣": return `${name} — ${oneline}\n\n${why||problem}\n\n${hasFree?'免费版可以直接用。':'付费，但可以先看演示。'}${tail}`;
+    case "微博": return `${name}：${oneline}\n\n${problem}\n\n自己做的，${hasFree?'免费能试':'付费，可以先看演示'}。${tail}\n\n用得上可以试试，有问题评论区说，都会回。`;
+    case "豆瓣": return `${name} — ${oneline}\n\n${why||problem}\n\n${hasFree?'免费版可以直接用。':'付费，但可以先看演示。'}${tail}\n\n自己做的，有兴趣可以试试，哪里不好用直接说。`;
     case "小红书": return `标题（三选一）：\n1. 我做了个东西：${oneline}\n2. ${problem.slice(0,16)}…\n3. 关于${oneline}，说点实话\n\n正文：\n真的被这件事烦了很久。\n\n${problem}\n\n${why?why+'。':''}后来干脆自己做一个。\n\n${name}，${oneline}。\n\n${hasFree?'现在有免费版，直接能用。':'付费，但可以看完整演示。'}\n\n做的时候一直在想：到底是功能堆得多重要，还是让人少点几下重要。最后选了后者。\n\n有需要的可以看看，有问题评论区问我，都会回。`;
     case "抖音": return `【口播 30 秒】\n\n（开头 3 秒）\n${aud}是不是也遇到过这个：${problem}？\n\n（中间）\n我做了个东西叫${name}，就干一件事——${oneline}。\n\n（结尾）\n${hasFree?'免费版就能用，':'想试的评论区说一声，'}链接我放评论区。`;
     case "B站": return `【视频脚本】\n\n标题：我做了个${oneline}的东西，说说怎么想的\n\n结构：\n1. 开场：为什么做这个（${why||problem}）\n2. 演示：实际用一遍\n3. 技术选择：为什么这么做\n4. 结尾：${hasFree?'免费能用':'付费'}，链接在简介\n\n备注：开发过程比产品介绍更受欢迎，可以剪成系列的。`;
@@ -161,7 +295,7 @@ function build(c,d){
     case "Reddit r/SideProject": return `[${name}] ${oneline}\n\n${why?'Built this because '+why+'.':''}\n\nProblem: ${problem}\nWho it's for: ${aud}\nPricing: ${free}\n\n${url||''}\n\nWould love feedback — especially if you're ${aud}.`;
     case "Reddit r/macapps": return `${name} – ${oneline}\n\n${problem}\n\n${hasFree?'Free tier available.':'Paid with trial.'}\n\n${url||''}\n\nCurious what you all think, especially about ${problem.slice(0,20)}.`;
     case "Indie Hackers": return `Launched: ${name} – ${oneline}\n\nWhat it does: ${problem}\nWho pays: ${aud}\nPricing: ${free}\n\nWhy I built it: ${why||problem}\n\n${url||''}\n\nHappy to share numbers as they come in.`;
-    case "Hacker News 中文": return `${name} — ${oneline}\n\n${problem}\n\n${url||''}`;
+    case "Hacker News 中文": return `${name} — ${oneline}\n\n${problem}\n\n${hasFree?'免费能试，':'付费，可以先看演示。'}${tail}\n\n想听听大家的看法，尤其是${aud}。`;
     case "TapTap": return `游戏名：${name}\n一句话：${oneline}\n玩法：${problem}\n目标玩家：${aud}\n\n开发说明：\n${why||'个人开发，从零做起。'}\n\n注意：TapTap 上架游戏需要版号，先确认资质再提交。`;
     case "36氪": return `【选题建议】\n标题方向：${aud}的「${problem.slice(0,12)}」问题，有人做了个工具\n\n内容框架：\n- 现象：${problem}\n- 解法：${name}，${oneline}\n- 数据：（需要真实数据，没有就别投）\n- 团队：个人/小团队\n\n说明：36氪投稿需要真实数据支撑，没有用户数、收入数据通过率很低。`;
     case "少数派 Matrix": return `# ${oneline}\n\n${why?'一开始只是因为'+why+'。':''}\n\n${problem}\n\n后来就做成了 ${name}。\n\n${hasFree?'免费版可以直接用。':'付费，但可以先看演示。'}\n\n${tail}\n\n写这篇主要是想记录一下过程，也给同样被这个问题困扰的人一个参考。`;
@@ -235,6 +369,33 @@ function cp(btn,text){
     fail('请手动选中');
   }
 }
+
+// 初始化：渠道数取自数据本身，不在页面里写死
+(function init(){
+  const sub=document.querySelector('.sub');
+  if(sub){
+    sub.textContent='填一次产品信息，生成 '+CH.length+' 个渠道各自能用的投稿文案。本地运行，不联网。';
+  }
+  ['name','oneline','problem','url','audience','why'].forEach(function(id){
+    const el=document.getElementById(id);
+    if(el) el.addEventListener('input',markDirty);
+  });
+})();
 </script>
+
+<div class="modal" id="modal">
+  <div class="modal-inner">
+    <div class="modal-hd">
+      <strong id="modal-title">全部文案</strong>
+      <button class="ghost2" onclick="closeModal()">关闭</button>
+    </div>
+    <textarea id="modal-ta" readonly spellcheck="false"></textarea>
+    <div class="modal-ft">
+      <button class="go" onclick="copyAllFromModal()">复制全部</button>
+      <button class="ghost2" onclick="downloadTxt()">下载 .txt</button>
+      <span id="modal-msg"></span>
+    </div>
+  </div>
+</div>
 </body>
 </html>

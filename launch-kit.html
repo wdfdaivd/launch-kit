@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>产品发布助手 · Launch Kit</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;background:#f4f5f7;color:#1a1a1a;line-height:1.7;padding:18px;max-width:960px;margin:0 auto}
+  h1{font-size:21px;margin-bottom:3px}
+  .sub{color:#8a8f99;font-size:13px;margin-bottom:14px}
+  .warn{background:#fff8ee;border:1px solid #ffe0b8;color:#8a5a00;font-size:12px;padding:9px 11px;border-radius:6px;margin-bottom:14px;line-height:1.6}
+  .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  label{display:block;font-size:12px;color:#5a6070;margin-bottom:5px;font-weight:600}
+  input[type=text],textarea,select{width:100%;padding:9px 11px;border:1px solid #d9dce1;border-radius:6px;font-size:14px;font-family:inherit;background:#fafbfc}
+  input[type=text]:focus,textarea:focus,select:focus{outline:none;border-color:#ff6a00;background:#fff}
+  textarea{resize:vertical;min-height:60px}
+  .row{display:flex;gap:10px;margin-bottom:12px}
+  .row>div{flex:1;min-width:0}
+  button.go{background:#ff6a00;color:#fff;border:none;padding:11px 30px;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+  button.go:hover{background:#e85f00}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .f{padding:6px 14px;border-radius:16px;border:1px solid #d9dce1;background:#fff;font-size:12px;cursor:pointer;font-family:inherit;color:#5a6070}
+  .f.on{background:#ff6a00;color:#fff;border-color:#ff6a00}
+  .ch{background:#fff;border-radius:8px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .ch h3{font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pill{font-size:10px;padding:1px 7px;border-radius:9px;font-weight:500}
+  .p-cn{background:#e8f4ff;color:#0969da}
+  .p-en{background:#f0e8ff;color:#6f42c1}
+  .p-verify{background:#fff1e8;color:#b45309}
+  .ch .meta{font-size:11px;color:#9aa0aa;margin-bottom:8px}
+  .ch .body{white-space:pre-wrap;font-size:13px;background:#fafbfc;padding:10px;border-radius:5px;border:1px solid #eef0f3;margin-bottom:7px;max-height:260px;overflow:auto}
+  .ch .tips{font-size:11px;color:#b45309;margin-bottom:7px;line-height:1.6}
+  button.ghost{background:#fff;color:#ff6a00;border:1px solid #ff6a00;padding:4px 12px;font-size:11px;border-radius:5px;cursor:pointer;font-family:inherit}
+  button.ghost.ok{color:#22a06b;border-color:#22a06b}
+  .cnt{font-size:12px;color:#8a8f99;margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<h1>产品发布助手 · Launch Kit</h1>
+<div class="sub">填一次产品信息，生成 28 个渠道各自能用的投稿文案。本地运行，不联网。</div>
+<div class="warn">
+⚠️ 渠道状态标注为「待核实」的，规则可能已变。发之前务必点开原站看一眼投稿要求——这正是这个工具最需要人肉补的部分。
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>产品名</label><input type="text" id="name" placeholder="例：Launch Kit"></div>
+    <div><label>一句话是什么（20 字内）</label><input type="text" id="oneline" placeholder="例：一次填完，全渠道发布"></div>
+  </div>
+  <div class="row">
+    <div><label>解决谁的什么问题</label><input type="text" id="problem" placeholder="例：独立开发者发产品，35 个渠道要填 35 遍"></div>
+    <div><label>产品链接</label><input type="text" id="url" placeholder="https://"></div>
+  </div>
+  <div class="row">
+    <div><label>有没有免费试用 / 免费版</label>
+      <select id="free"><option value="有免费版">有免费版</option><option value="有免费试用">有免费试用</option><option value="纯付费">纯付费</option><option value="开源免费">开源免费</option></select>
+    </div>
+    <div><label>目标用户</label><input type="text" id="audience" placeholder="例：独立开发者、小团队"></div>
+  </div>
+  <div class="row">
+    <div><label>做这个的原因（一两句，真实点）</label>
+      <textarea id="why" placeholder="例：我自己发产品的时候，35 个渠道填到第 5 个就放弃了"></textarea>
+    </div>
+  </div>
+  <button class="go" onclick="gen()">生成全部文案</button>
+</div>
+
+<div id="out" style="display:none">
+  <div class="filters">
+    <button class="f on" onclick="flt('all',this)">全部</button>
+    <button class="f" onclick="flt('cn',this)">国内</button>
+    <button class="f" onclick="flt('en',this)">海外</button>
+    <button class="f" onclick="flt('dev',this)">开发者社区</button>
+    <button class="f" onclick="flt('content',this)">内容平台</button>
+    <button class="f" onclick="flt('launch',this)">发布平台</button>
+  </div>
+  <div class="cnt" id="cnt"></div>
+  <div id="list"></div>
+</div>
+
+<script>
+const CH = [
+ {n:"V2EX",t:"dev",cn:1,u:"v2ex.com",node:"分享创造",limit:"标题 ≤ 50 字，正文不限",tips:"热门推广贴基本都送码，不送码几乎没人回。发在「分享创造」节点，别发「酷工作」。",v:1},
+ {n:"即刻",t:"dev",cn:1,u:"okjike.com",node:"产品安利社 / 创业者的日常",limit:"短，100-200 字最好",tips:"图文优先，纯链接容易被划走。圈子选对，别发到综合圈。",v:1},
+ {n:"W2solo",t:"dev",cn:1,u:"w2solo.com",node:"独立开发者社区",limit:"不限，但别写成长文广告",tips:"国内氛围最好的独立开发者社区之一，欢迎自我介绍式的帖子。",v:1},
+ {n:"Solo 社区",t:"dev",cn:1,u:"solo.xin",node:"产品发布",limit:"不限",tips:"可直接创建产品页，长期挂着。",v:1},
+ {n:"少数派",t:"content",cn:1,u:"sspai.com",node:"投稿 / Matrix",limit:"长文，2000 字以上更容易过",tips:"要投稿审核，质量不够会被拒。写「我怎么解决某个具体问题」比写产品介绍通过率高。",v:1},
+ {n:"小众软件",t:"content",cn:1,u:"appinn.net",node:"讨论分享",limit:"不限",tips:"论坛式，标题写清楚是干什么的，别用营销腔。日 IP 约 2 万。",v:1},
+ {n:"掘金",t:"content",cn:1,u:"juejin.cn",node:"前端 / 工具 / 开源",limit:"技术文 1500 字以上",tips:"能带外链，但纯推广会被折叠。写成技术复盘更容易过。",v:1},
+ {n:"知乎",t:"content",cn:1,u:"zhihu.com",node:"回答 / 文章",limit:"不限",tips:"找「有哪些好用的 XX 工具」类问题回答，比单发文章流量稳。百度权重高。",v:1},
+ {n:"CSDN",t:"content",cn:1,u:"csdn.net",node:"博客",limit:"不限",tips:"百度权重高，适合沉淀长尾搜索。技术教程带链接最自然。",v:1},
+ {n:"微博",t:"content",cn:1,u:"weibo.com",node:"头条文章",limit:"不限",tips:"没有转发就等于没有曝光。可以带链接，但互动率低，优先级放后。",v:1},
+ {n:"豆瓣",t:"content",cn:1,u:"douban.com",node:"日记 / 相关小组",limit:"不限",tips:"选对小组很重要，生活类产品比工具类更适合。",v:1},
+ {n:"小红书",t:"content",cn:1,u:"xiaohongshu.com",node:"图文笔记",limit:"正文 1000 字内，标题 20 字内",tips:"目前独立开发者主阵地，5 万+ 开发者在这。第一条笔记决定生死，标题要有具体场景不要抽象卖点。不能放外链，用「评论区/主页」承接。",v:1},
+ {n:"抖音",t:"content",cn:1,u:"douyin.com",node:"短视频",limit:"口播 30-60 秒",tips:"前 3 秒决定完播。挂链接需要粉丝门槛，先用「评论区引导」过渡。",v:1},
+ {n:"B站",t:"content",cn:1,u:"bilibili.com",node:"科技区",limit:"视频",tips:"开发过程类内容比产品介绍更受欢迎，但要花时间剪。",v:1},
+ {n:"创造者日报",t:"launch",cn:1,u:"creatorsdaily.com",node:"提交产品",limit:"产品页填写",tips:"类 Product Hunt 的国内替代，可创建产品页获得免费曝光。站小，但提交成本几乎为零。",v:1},
+ {n:"新趣集",t:"launch",cn:1,u:"xinquji.com",node:"提交产品",limit:"产品页填写",tips:"同上，类 PH 形态，提交即有机会被收录。",v:1},
+ {n:"Product Hunt",t:"launch",cn:0,u:"producthunt.com",node:"Launch",limit:"英文，tagline ≤ 60 字符",tips:"必须「预约发布」才会被人工审核，草稿不看。投票按账号权重算，新号 0 分——要提前几周泡社区。当天有 400+ 产品竞争，进精选的约 28 个。必须有演示视频。",v:0},
+ {n:"BetaList",t:"launch",cn:0,u:"betalist.com",node:"Submit",limit:"英文简介",tips:"面向早期产品，可免费提交，审核后收录。适合还没正式上线的阶段。",v:0},
+ {n:"Uneed",t:"launch",cn:0,u:"uneed.best",node:"Submit",limit:"英文",tips:"产品发现频道，提交即获曝光，免费位有限。",v:0},
+ {n:"Hacker News",t:"dev",cn:0,u:"news.ycombinator.com",node:"Show HN",limit:"标题以 Show HN: 开头",tips:"英文，标题必须直白写清做什么。技术社区，营销腔会被踩下去。",v:0},
+ {n:"Reddit r/SideProject",t:"dev",cn:0,u:"reddit.com/r/SideProject",node:"发帖",limit:"英文",tips:"独立开发者聚集地，真诚分享比硬推广有效。注意各版规则，很多版禁自我推广。",v:0},
+ {n:"Reddit r/macapps",t:"dev",cn:0,u:"reddit.com/r/macapps",node:"发帖",limit:"英文",tips:"Mac 应用专属版，反馈质量高。有开发者在这里卖出过第一批量。",v:0},
+ {n:"Indie Hackers",t:"dev",cn:0,u:"indiehackers.com",node:"Products",limit:"英文",tips:"可创建产品页，社区偏商业化讨论，适合讲收入和数据。",v:0},
+ {n:"Hacker News 中文",t:"dev",cn:1,u:"hn.buzzing.cc",node:"聚合",limit:"",tips:"中文 HN 聚合站，主要靠原站内容。优先级低。",v:1},
+ {n:"TapTap",t:"launch",cn:1,u:"taptap.cn",node:"开发者中心",limit:"游戏专属",tips:"游戏类必看，但需要版号。不联运、不分成，个人开发者友好度较高。",v:1},
+ {n:"36氪",t:"content",cn:1,u:"36kr.com",node:"投稿",limit:"长文",tips:"媒体投稿，通过率低，但上了就是背书。适合有数据、有故事的阶段。",v:1},
+ {n:"少数派 Matrix",t:"content",cn:1,u:"sspai.com/matrix",node:"社区投稿",limit:"1500 字以上",tips:"社区版门槛低于正式投稿，先发 Matrix，质量够会被推荐到首页。",v:1},
+ {n:"知乎专栏",t:"content",cn:1,u:"zhuanlan.zhihu.com",node:"专栏",limit:"不限",tips:"比回答更自由，适合长文复盘。搜索权重高。",v:1}
+];
+
+let CUR="all", DATA=null;
+
+function gen(){
+  const name=v('name'), oneline=v('oneline'), problem=v('problem'), url=v('url'),
+        free=v('free'), aud=v('audience'), why=v('why');
+  if(!name){alert('先填产品名');return;}
+  DATA={name,oneline,problem,url,free,aud,why};
+  const hasFree = free==='有免费版'||free==='有免费试用'||free==='开源免费';
+  const list=CH.map(c=>{
+    const body=build(c,{name,oneline,problem,url,free,aud,why,hasFree});
+    return {...c,body};
+  });
+  document.getElementById('out').style.display='block';
+  render(list);
+  document.getElementById('out').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function v(id){return document.getElementById(id).value.trim();}
+
+function build(c,d){
+  const {name,oneline,problem,url,free,aud,why,hasFree}=d;
+  const tail = url ? `\n链接：${url}` : '';
+  const gift = hasFree ? `\n（${free}，可以直接试）` : `\n（${free}，可先看演示）`;
+
+  switch(c.n){
+    case "V2EX": return `[分享创造] ${name} — ${oneline}\n\n${why||problem}\n\n它是干什么的：${problem}\n谁用：${aud}\n${gift}${tail}\n\n有什么想吐槽的、哪里不好用，尽管说，我改。`;
+    case "即刻": return `${name}：${oneline}\n\n${problem}\n\n自己做的，${aud}应该用得上。${hasFree?'免费能试，':'想试的私我，'}有问题直接在这条下面说。${url?'\n'+url:''}`;
+    case "W2solo": return `【独立开发】${name} — ${oneline}\n\n做过几个东西，这个是最近的一个。\n\n起因：${why||problem}\n\n现在的状态：${oneline}。${hasFree?'有免费版能直接上手。':'目前是付费的，想试的可以找我。'}${tail}\n\n想听听大家的意见，特别是${aud}，哪里做得不对。`;
+    case "Solo 社区": return `${name}\n\n${problem}\n\n${oneline}。${gift}${tail}`;
+    case "少数派": return `# 我怎么把「${problem}」这件事解决掉的\n\n> 先说结论：${oneline}\n\n## 起因\n\n${why||problem}\n\n## 我试过什么\n\n先试了现成的方案，都不太合适——要么太重，要么不是为${aud}做的。\n\n## 现在做成了什么\n\n${name}：${oneline}。核心就一件事，把${problem}这件事做掉。\n\n${hasFree?'免费版可以直接用，':'付费，但可以先看完整演示。'}\n\n## 一点想法\n\n做这个东西最大的收获不是产品本身，是想清楚了一件事：${aud}要的不是功能多，是不用动脑子。\n\n---\n\n${tail||'（产品链接见主页）'}`;
+    case "小众软件": return `${name} — ${oneline}\n\n${problem}\n\n${why?'做它的原因：'+why+'\n\n':''}${hasFree?'免费能用。':'付费。'}${tail}\n\n有问题回帖说。`;
+    case "掘金": return `做了个 ${name}，${oneline}\n\n## 背景\n\n${problem}\n\n## 实现思路\n\n核心不复杂，主要是把重复的活自动化掉。踩的坑主要在边界情况上——看起来简单的东西，实际处理起来细节很多。\n\n## 结果\n\n${oneline}。${gift}\n\n## 反思\n\n${why||'做的时候一直在想一个问题：这个功能是真的有人需要，还是我自己觉得需要。'}\n\n---\n\n${tail||'（链接见评论区）'}`;
+    case "知乎": return `${name}：${oneline}\n\n${why?'做这个的起因很简单——'+why:'起因是自己被这件事折磨了很久。'}\n\n具体来说，${problem}。\n\n${name} 就是把这件事做掉：${oneline}。${hasFree?'有免费版，':'付费，'}${aud}用得上。\n\n${tail}`;
+    case "CSDN": return `${name} 使用说明与实现思路\n\n## 一句话\n\n${oneline}\n\n## 解决什么问题\n\n${problem}\n\n## 怎么用\n\n${hasFree?'免费版直接下载即可。':'付费版本，功能完整。'}\n\n## 实现要点\n\n主要难点在渠道适配和文案生成逻辑上，不同平台的字数和调性要求差异很大，硬套模板效果很差。\n\n${tail}`;
+    case "微博": return `${name}：${oneline}\n\n${problem}\n\n自己做的，${hasFree?'免费能试':'付费'}。${tail}`;
+    case "豆瓣": return `${name} — ${oneline}\n\n${why||problem}\n\n${hasFree?'免费版可以直接用。':'付费，但可以先看演示。'}${tail}`;
+    case "小红书": return `标题（三选一）：\n1. 我做了个东西：${oneline}\n2. ${problem.slice(0,16)}…\n3. 关于${oneline}，说点实话\n\n正文：\n真的被这件事烦了很久。\n\n${problem}\n\n${why?why+'。':''}后来干脆自己做一个。\n\n${name}，${oneline}。\n\n${hasFree?'现在有免费版，直接能用。':'付费，但可以看完整演示。'}\n\n做的时候一直在想：到底是功能堆得多重要，还是让人少点几下重要。最后选了后者。\n\n有需要的可以看看，有问题评论区问我，都会回。`;
+    case "抖音": return `【口播 30 秒】\n\n（开头 3 秒）\n${aud}是不是也遇到过这个：${problem}？\n\n（中间）\n我做了个东西叫${name}，就干一件事——${oneline}。\n\n（结尾）\n${hasFree?'免费版就能用，':'想试的评论区说一声，'}链接我放评论区。`;
+    case "B站": return `【视频脚本】\n\n标题：我做了个${oneline}的东西，说说怎么想的\n\n结构：\n1. 开场：为什么做这个（${why||problem}）\n2. 演示：实际用一遍\n3. 技术选择：为什么这么做\n4. 结尾：${hasFree?'免费能用':'付费'}，链接在简介\n\n备注：开发过程比产品介绍更受欢迎，可以剪成系列的。`;
+    case "创造者日报": return `产品名：${name}\n一句话：${oneline}\n解决什么：${problem}\n面向谁：${aud}\n定价：${free}\n链接：${url||'（待填）'}\n\n详细介绍：\n${why||problem}\n\n${name} 做的事情很单一：${oneline}。不是大而全的工具，是把一件小事做到底。`;
+    case "新趣集": return `产品：${name}\nTagline：${oneline}\n描述：${problem}\n用户：${aud}\n定价：${free}\n官网：${url||'（待填）'}`;
+    case "Product Hunt": return `Tagline (≤60 chars):\n${oneline}\n\nDescription:\n${problem}\n\nBuilt for ${aud}. ${hasFree?'Free plan available.':'Paid, demo available.'}\n\nFirst comment (这是被精选的关键，70% 成功发布的第一条评论是创作者自己写的):\nHi PH! I built ${name} because ${why||problem}.\n\nIt does one thing: ${oneline}.\n\nHappy to answer anything — especially from ${aud}.`;
+    case "BetaList": return `Name: ${name}\nTagline: ${oneline}\nDescription: ${problem}\nWho it's for: ${aud}\nPricing: ${free}\nURL: ${url||'(TBD)'}`;
+    case "Uneed": return `${name} — ${oneline}\n\n${problem}\n\n${hasFree?'Free tier available.':'Paid with demo.'}\n${url||''}`;
+    case "Hacker News": return `Show HN: ${name} – ${oneline}\n\n${why?'I built this because '+why+'.':problem}\n\nIt solves: ${problem}\n\n${hasFree?'There is a free tier.':'It is paid, but you can see the demo.'}\n\n${url||''}\n\nHappy to answer questions about how it works.`;
+    case "Reddit r/SideProject": return `[${name}] ${oneline}\n\n${why?'Built this because '+why+'.':''}\n\nProblem: ${problem}\nWho it's for: ${aud}\nPricing: ${free}\n\n${url||''}\n\nWould love feedback — especially if you're ${aud}.`;
+    case "Reddit r/macapps": return `${name} – ${oneline}\n\n${problem}\n\n${hasFree?'Free tier available.':'Paid with trial.'}\n\n${url||''}\n\nCurious what you all think, especially about ${problem.slice(0,20)}.`;
+    case "Indie Hackers": return `Launched: ${name} – ${oneline}\n\nWhat it does: ${problem}\nWho pays: ${aud}\nPricing: ${free}\n\nWhy I built it: ${why||problem}\n\n${url||''}\n\nHappy to share numbers as they come in.`;
+    case "Hacker News 中文": return `${name} — ${oneline}\n\n${problem}\n\n${url||''}`;
+    case "TapTap": return `游戏名：${name}\n一句话：${oneline}\n玩法：${problem}\n目标玩家：${aud}\n\n开发说明：\n${why||'个人开发，从零做起。'}\n\n注意：TapTap 上架游戏需要版号，先确认资质再提交。`;
+    case "36氪": return `【选题建议】\n标题方向：${aud}的「${problem.slice(0,12)}」问题，有人做了个工具\n\n内容框架：\n- 现象：${problem}\n- 解法：${name}，${oneline}\n- 数据：（需要真实数据，没有就别投）\n- 团队：个人/小团队\n\n说明：36氪投稿需要真实数据支撑，没有用户数、收入数据通过率很低。`;
+    case "少数派 Matrix": return `# ${oneline}\n\n${why?'一开始只是因为'+why+'。':''}\n\n${problem}\n\n后来就做成了 ${name}。\n\n${hasFree?'免费版可以直接用。':'付费，但可以先看演示。'}\n\n${tail}\n\n写这篇主要是想记录一下过程，也给同样被这个问题困扰的人一个参考。`;
+    case "知乎专栏": return `## ${name}：${oneline}\n\n${why||problem}\n\n### 具体解决了什么\n\n${problem}\n\n### 谁适合用\n\n${aud}\n\n### 现在能用到什么程度\n\n${hasFree?'免费版功能完整，可以直接上手。':'付费，可以先看演示再决定。'}\n\n${tail}`;
+    default: return `${name} — ${oneline}\n\n${problem}\n\n${tail}`;
+  }
+}
+
+function render(list){
+  const box=document.getElementById('list');
+  const filtered = CUR==='all' ? list : (CUR==='cn' ? list.filter(c=>c.cn===1) : CUR==='en' ? list.filter(c=>c.cn===0) : list.filter(c=>c.t===CUR));
+  document.getElementById('cnt').innerText = `共 ${filtered.length} 个渠道（全部 ${list.length} 个）`;
+  box.innerHTML = filtered.map(c=>`
+    <div class="ch">
+      <h3>${c.n}
+        <span class="pill ${c.cn?'p-cn':'p-en'}">${c.cn?'国内':'海外'}</span>
+        ${c.v?'':'<span class="pill p-verify">规则待核实</span>'}
+      </h3>
+      <div class="meta">${c.u} · ${c.node} · ${c.limit||'字数不限'}</div>
+      <div class="tips">⚠ ${c.tips}</div>
+      <div class="body">${esc(c.body)}</div>
+      <button class="ghost" onclick="cp(this,this.previousElementSibling.innerText)">复制文案</button>
+    </div>`).join('');
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function flt(k,btn){
+  CUR=k;
+  document.querySelectorAll('.f').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if(DATA){
+    const hasFree = ['有免费版','有免费试用','开源免费'].includes(DATA.free);
+    const list=CH.map(c=>({...c,body:build(c,{...DATA,hasFree})}));
+    render(list);
+  }
+}
+
+function cp(btn,text){
+  const done=()=>{btn.innerText='已复制';btn.classList.add('ok');setTimeout(()=>{btn.innerText='复制文案';btn.classList.remove('ok')},1200)};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>legacy(text,done));
+  } else legacy(text,done);
+}
+function legacy(text,done){
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');done()}catch(e){}
+  document.body.removeChild(ta);
+}
+</script>
+</body>
+</html>

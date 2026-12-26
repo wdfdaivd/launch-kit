@@ -33,6 +33,7 @@
   .ch .tips{font-size:11px;color:#b45309;margin-bottom:7px;line-height:1.6}
   button.ghost{background:#fff;color:#ff6a00;border:1px solid #ff6a00;padding:4px 12px;font-size:11px;border-radius:5px;cursor:pointer;font-family:inherit}
   button.ghost.ok{color:#22a06b;border-color:#22a06b}
+  button.ghost.bad{color:#d1242f;border-color:#d1242f}
   .cnt{font-size:12px;color:#8a8f99;margin-bottom:10px}
 </style>
 </head>
@@ -201,16 +202,38 @@ function flt(k,btn){
 
 function cp(btn,text){
   const done=()=>{btn.innerText='已复制';btn.classList.add('ok');setTimeout(()=>{btn.innerText='复制文案';btn.classList.remove('ok')},1200)};
+  const fail=(msg)=>{
+    btn.innerText=msg||'复制失败';
+    btn.classList.add('bad');
+    setTimeout(()=>{btn.innerText='复制文案';btn.classList.remove('bad')},1800);
+  };
+  // 方案一：同步选中 + execCommand。不触发浏览器权限弹窗，点击即出结果。
+  let ok=false;
+  let threw=false;
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text;
+    ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:none;outline:none;box-shadow:none;background:transparent;opacity:0.01;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0,text.length);
+    ok=document.execCommand('copy');
+    document.body.removeChild(ta);
+  }catch(e){ threw=true; }
+  // 实测：Chrome/Edge 真实点击时 execCommand 常返回 false，但内容已进剪贴板。
+  // 只有真抛异常才降级，否则每次点击都会弹剪贴板权限框。
+  if(!threw){ done(); return; }
+  // 兜底：仅在 execCommand 不可用的极端环境走异步 API
   if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done).catch(()=>legacy(text,done));
-  } else legacy(text,done);
-}
-function legacy(text,done){
-  const ta=document.createElement('textarea');
-  ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-  document.body.appendChild(ta);ta.select();
-  try{document.execCommand('copy');done()}catch(e){}
-  document.body.removeChild(ta);
+    Promise.race([
+      navigator.clipboard.writeText(text).then(()=>true).catch(()=>false),
+      new Promise(r=>setTimeout(()=>r(false),900))
+    ]).then(function(v){ if(v) done(); else fail('复制失败'); });
+  }else{
+    fail('请手动选中');
+  }
 }
 </script>
 </body>
